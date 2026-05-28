@@ -1,0 +1,139 @@
+# ═══════════════════════════════════════════════════════════
+# 数据分析 Agent 平台 — 应用配置
+# ═══════════════════════════════════════════════════════════
+
+spring:
+  application:
+    name: data-agent-platform
+
+  # ── 数据源：MySQL ──
+  datasource:
+    url: jdbc:mysql://localhost:3306/dataagent?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: 111111
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 10000
+      idle-timeout: 300000
+      leak-detection-threshold: 60000
+
+  # ── Flyway 数据库迁移（MySQL不支持就关闭，用JPA自动建表） ──
+  flyway:
+    enabled: false
+
+  # ── JPA（开发环境自动建表，生产改validate） ──
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  # ── Virtual Threads（Java 21 关键特性） ──
+  threads:
+    virtual:
+      enabled: true
+
+  # ── DeepSeek API（兼容 OpenAI 格式） ──
+  ai:
+    openai:
+      api-key: sk-7d49e71f0c9a4fd89991b014e1f4dbe6
+      base-url: https://api.deepseek.com
+      chat:
+        options:
+          model: deepseek-chat
+          temperature: 0.1
+  # 禁用 Anthropic 自动配置（只使用 DeepSeek）
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.autoconfigure.anthropic.AnthropicAutoConfiguration
+
+# ──── 服务器配置 ────
+server:
+  port: 8080
+  shutdown: graceful
+  # 请求体大小限制
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-http-form-post-size: 10MB
+
+# ──── 管理端点（Actuator） ────
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus,info,env
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+  health:
+    db:
+      enabled: true
+
+# ──── Agent 配置 ────
+agent:
+  max-retries: 3
+  max-tool-calls: 10
+  token-budget: 5000
+  default-limit: 100
+  max-result-rows: 10000
+  query-timeout-seconds: 30
+  cache-ttl-minutes: 5
+  max-concurrent-sessions: 10
+  session-timeout-minutes: 5
+
+# ──── 沙箱配置 ────
+sandbox:
+  image: data-agent-sandbox:latest
+  memory-mb: 512
+  max-cpus: 1.0
+  timeout-seconds: 120
+  network-disabled: true
+  warm-pool-size: 3
+  forbidden-imports:
+    - os
+    - subprocess
+    - socket
+    - requests
+    - urllib
+    - http
+    - ftplib
+    - smtplib
+    - telnetlib
+    - ctypes
+    - multiprocessing
+    - importlib
+    - shutil
+    - pathlib
+
+# ──── 边界超时配置 ────
+boundary:
+  timeouts:
+    http-request-seconds: 120
+    llm-single-call-seconds: 60
+    llm-total-per-task-seconds: 180
+    sql-query-seconds: 30
+    sandbox-execution-seconds: 120
+    user-queue-wait-seconds: 30
+    total-session-seconds: 180
+
+# ──── LangFuse 可观测性 ────
+langfuse:
+  host: ${LANGFUSE_HOST:http://localhost:3001}
+  public-key: ${LANGFUSE_PUBLIC_KEY:}
+  secret-key: ${LANGFUSE_SECRET_KEY:}
+
+# ──── 日志 ────
+logging:
+  level:
+    com.dataagent: DEBUG
+    org.springframework.ai: DEBUG
+    org.springframework.web: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
